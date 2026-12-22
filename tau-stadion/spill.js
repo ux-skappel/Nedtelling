@@ -2,7 +2,7 @@
 (async () => {
   const $ = i => document.getElementById(i), T = THREE, touch = V.touch; if (touch) document.body.classList.add('touch');
   const go = $('go'); let D;
-  try { D = await (await fetch('kart.json')).json(); await document.fonts.load('700 40px "Barlow Condensed"').catch(() => { }); } catch (e) { go.textContent = 'Kartet kunne ikke lastes. Last siden på nytt.'; return; }
+  try { D = await (await fetch('kart.json')).json(); D.seaImage = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/png;base64,' + D.sea; }); await document.fonts.load('700 40px "Barlow Condensed"').catch(() => { }); } catch (e) { go.textContent = 'Kartet kunne ikke lastes. Last siden på nytt.'; return; }
   let R; try { R = new T.WebGLRenderer({ canvas: $('c'), antialias: true }); } catch (e) { go.textContent = 'Nettleseren støtter ikke 3D (WebGL)'; return; }
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, .12, 9000);
@@ -26,7 +26,7 @@
 
   /* meldinger */
   let msgT; const say = (h, t = '', ms = 4200) => { const d = $('msg').firstElementChild; d.replaceChildren(); const a = document.createElement('h2'); a.textContent = h; d.append(a, t); $('msg').style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => $('msg').style.opacity = 0, ms); };
-  let goals = 0, saves = 0, joy = 0; const hud = () => { $('s1').textContent = `Mål ${goals} · Redninger ${saves}`; $('s2').textContent = `Medaljer ${save.m.length} av 8`; $('s3').textContent = run ? `100 m: ${run.t.toFixed(2)} s` : save.best ? `Bestetid 100 m: ${save.best.toFixed(2)} s` : ''; };
+  let goals = 0, saves = 0, joy = 0; const hud = () => { $('s1').textContent = `Mål ${goals} · Redninger ${saves}`; $('s2').textContent = `Medaljer ${save.m.length} av ${spots.length}`; $('s3').textContent = run ? `100 m: ${run.t.toFixed(2)} s` : save.best ? `Bestetid 100 m: ${save.best.toFixed(2)} s` : ''; };
 
   /* spiller */
   const P = { x: 0, y: 0, z: 0, vz: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, bob: 0, ground: true };
@@ -43,8 +43,8 @@
   function stepBall(o, dt) {
     if (o.dead) { if ((o.dead -= dt) <= 0) { reset(o); return; } }
     const px = o.x, py = o.y; o.vz -= 9.8 * dt; const sp = hyp(o.vx, o.vy, o.vz), dr = 1 - Math.min(.5, .011 * sp * dt); o.vx *= dr; o.vy *= dr; o.vz *= dr; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
-    const fl = V.floor(o.x, o.y), wet = V.water(o.x, o.y);
-    if (fl > o.z + .05 && fl - V.floor(px, py) > .2) { o.x = px; o.y = py; o.vx *= -.45; o.vy *= -.45; }
+    const fl = V.floor(o.x, o.y, o.z), wet = V.water(o.x, o.y);
+    if (fl > o.z + .05 && fl - V.floor(px, py, o.z) > .25) { o.x = px; o.y = py; o.vx *= -.45; o.vy *= -.45; }
     else if (o.z < fl + BR) { o.z = fl + BR; if (wet) { o.dead ||= 3; o.vx *= .9; o.vy *= .9; } if (o.vz < -1.2) { if (o.vz < -3) burst(500, .07, .12); o.vz *= -.58; } else o.vz = 0; const v = hyp(o.vx, o.vy), k = Math.max(0, v - (1.5 + v * .28) * dt) / (v || 1); o.vx *= k; o.vy *= k; }
     segHit(o.x, o.y, BR, o.z, (nx, ny, d) => { o.x += nx * d; o.y += ny * d; const q = o.vx * nx + o.vy * ny; if (q < 0) { o.vx -= 1.45 * q * nx; o.vy -= 1.45 * q * ny; } });
     if (inSolid(o.x, o.y, o.z)) { o.x = px; o.y = py; o.vx *= -.5; o.vy *= -.5; }
@@ -60,7 +60,7 @@
     }
     o.ping = Math.max(0, (o.ping || 0) - dt);
     // dribling
-    const dx = o.x - P.x, dy = o.y - P.y, d = hyp(dx, dy); if (d < .55 && o.z < P.z + .8 && !o.net) { const v = hyp(P.vx, P.vy); if (v > .5 && o.kt <= 0) { o.vx = P.vx * 1.25 + dx / d; o.vy = P.vy * 1.25 + dy / d; } }
+    const dx = o.x - P.x, dy = o.y - P.y, d = hyp(dx, dy); if (!bike && d < .55 && o.z < P.z + .8 && !o.net) { const v = hyp(P.vx, P.vy); if (v > .5 && o.kt <= 0) { o.vx = P.vx * 1.25 + dx / d; o.vy = P.vy * 1.25 + dy / d; } }
     o.kt = Math.max(0, (o.kt || 0) - dt);
     const mv = hyp(o.x - px, o.y - py); if (mv > 1e-5) { ax.set((-(o.y - py)) / mv, 0, -(o.x - px) / mv); dq.setFromAxisAngle(ax, mv / BR); o.m.quaternion.premultiply(dq); }
     o.m.position.set(o.x, o.z, -o.y);
@@ -89,17 +89,23 @@
     [-172, 45, 'Ryfylkehallen', 'Innendørs kunstgress på 66 × 46 meter. Hallen sto ferdig i 2005.'],
     [46, -34, 'Tauåna', 'Elva renner rett bak tribunen.'],
     [2, -100, 'Skolen', 'Tau ungdomsskole er nærmeste nabo i sør.'],
-    [60, 93, 'Klubben', 'Midtbygdens Idrettslag ble stiftet i 1936.']];
+    [60, 93, 'Klubben', 'Midtbygdens Idrettslag ble stiftet i 1936.'],
+    [-606, -95, 'Tou Mølle', 'Siloene ved mølla rager over 20 meter over kaia.'],
+    [-545, 20, 'Mølleparken', 'Krossvatnet ligger bare rundt 14 meter over havet, stadion ligger på 25.'],
+    [-640, -300, 'Småbåthavna', 'Moloen skjermer brygger med plass til mange titalls båter.'],
+    [-986, 125, 'Ferjekaia', 'Du er nå rundt én kilometer fra Tau Stadion.']];
   const mg = new T.CylinderGeometry(.42, .42, .08, 28); mg.rotateX(Math.PI / 2); const medals = spots.map((s, i) => { const m = new T.Mesh(mg, new T.MeshBasicMaterial({ color: 0xffd23a })), r = new T.Mesh(new T.CylinderGeometry(.12, .12, 14, 10, 1, true), new T.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: .28, depthWrite: false })), g = new T.Group(); r.position.y = 6; g.add(m, r); g.position.set(s[0], V.floor(s[0], s[1]) + 1.2, -s[1]); g.visible = !save.m.includes(i); scene.add(g); return g; });
 
   /* 100 meter */
   let run = null, ru = 0; function sprint(dt) { const [u, v] = V.toLocal(A, P.x, P.y), q = V.RUN, lane = v > q.v0 - 1 && v < q.v1 + 1; if (!run && lane && ru >= q.u0 && u < q.u0 && P.vx * Math.cos(A.a) + P.vy * Math.sin(A.a) < -1) { run = { t: 0 }; tone(900, .25, .25, 'square'); say('100 meter!', touch ? 'Skyv spaken helt fram.' : 'Hold Shift og løp mot sør.', 1800); } if (run) { run.t += dt; if (u <= q.u1) { const t = run.t, rec = !save.best || t < save.best; if (rec) { save.best = t; store(); } run = null; whistle(); joy = .7; say(`${t.toFixed(2)} sekunder`, rec ? 'Ny bestetid!' : `Bestetiden din er ${save.best.toFixed(2)}.`); } else if (!lane || run.t > 60) { run = null; say('Løpet ble avbrutt', 'Hold deg i banene på vestsiden.', 2000); } hud(); } ru = u; }
 
   /* styring */
-  const keys = {}, js = { x: 0, y: 0, id: null, sx: 0, sy: 0 }; let look = null, playing = false, locked = false, fly = false, match = false;
+  const keys = {}, js = { x: 0, y: 0, id: null, sx: 0, sy: 0 }; let look = null, playing = false, locked = false, fly = false, match = false, bike = false;
+  const steer = new T.Group(); { const m = new T.MeshLambertMaterial({ color: 0x2f7a2a }), d = new T.MeshLambertMaterial({ color: 0x1b1d1f }), a = (g, q, x, y, z, rz = 0) => { const o = new T.Mesh(g, q); o.position.set(x, y, z); o.rotation.z = rz; steer.add(o); }; a(new T.CylinderGeometry(.013, .013, .56, 8), m, 0, -.42, -.62, Math.PI / 2); for (const q of [-1, 1]) a(new T.CylinderGeometry(.019, .019, .12, 8), d, q * .27, -.42, -.62, Math.PI / 2); a(new T.CylinderGeometry(.015, .015, .3, 8), m, 0, -.56, -.64); a(new T.SphereGeometry(.03, 10, 8), d, .1, -.4, -.62); steer.visible = false; cam.add(steer); scene.add(cam); }
+  const setBike = b => { bike = b; steer.visible = b; };
   const turn = (dx, dy, k) => { P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35); };
   const menu = o => { const l = $('list'); o ??= !l.classList.contains('open'); l.classList.toggle('open', o); $('mb').setAttribute('aria-expanded', o); if (o && document.pointerLockElement) document.exitPointerLock(); };
-  addEventListener('keydown', e => { if (!playing || e.repeat) return; keys[e.code] = 1; if (e.code === 'KeyR') fetchBall(); if (e.code === 'KeyM') menu(); if (e.code === 'KeyE') hold = .001; if (/Space|Arrow/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); });
+  addEventListener('keydown', e => { if (!playing || e.repeat) return; keys[e.code] = 1; if (e.code === 'KeyR') fetchBall(); if (e.code === 'KeyM') menu(); if (e.code === 'KeyF') setBike(!bike); if (e.code === 'KeyE') hold = .001; if (/Space|Arrow/.test(e.code) && e.target.tagName !== 'BUTTON') e.preventDefault(); });
   addEventListener('keyup', e => { keys[e.code] = 0; if (e.code === 'KeyE' && hold) kick(); }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; hold = 0; });
   document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === $('c'); });
   const lock = () => { if (touch) return; try { const p = $('c').requestPointerLock(); p?.catch?.(() => { }); } catch (e) { } };
@@ -110,20 +116,21 @@
 
   /* meny */
   const setMatch = m => { match = m; V.crowd.visible(m); if (crowdGain) crowdGain.gain.value = m ? .09 : 0; };
-  const items = [['Hovedbanen', () => put(H, 38, 0, 52, 0)], ['Tribunen', () => put(H, 10, -39.4, 0, 0)], ['100 meter', () => put(A, 67, 36, -50, 36)], ['Aktivitetshuset', () => { put(H, 0, 0, 0, 1); P.x = 156; P.y = 72; face(185, 35); }], ['Fugleperspektiv', () => { fly = true; P.x = 50; P.y = -105; P.z = 75; P.yaw = 1.5; P.pitch = -.55; say('Fugleperspektiv', touch ? 'Styr med spaken. Velg et sted i menyen for å lande.' : 'Styr med WASD. Velg et sted i menyen for å lande.'); }], ['Dag', () => { V.setTime('dag'); setMatch(false); }, 1], ['Kveld', () => { V.setTime('kveld'); setMatch(false); }, 1], ['Kampkveld i flomlys', () => { V.setTime('natt'); setMatch(true); joy = .5; }, 1], ['Lyd av/på', () => { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; }, 1], ['Nullstill medaljer og tid', () => { save = { m: [], best: null }; store(); medals.forEach(m => m.visible = true); hud(); }, 1]];
+  const at = (x, y, tx, ty) => { P.x = x; P.y = y; P.z = V.floor(x, y); P.vx = P.vy = P.vz = 0; P.pitch = 0; face(tx, ty); };
+  const items = [['Hovedbanen', () => put(H, 38, 0, 52, 0)], ['Tribunen', () => put(H, 10, -39.4, 0, 0)], ['100 meter', () => put(A, 67, 36, -50, 36)], ['Aktivitetshuset', () => { put(H, 0, 0, 0, 1); P.x = 156; P.y = 72; face(185, 35); }], ['Handelsparken', () => at(-150, 111, -260, 125)], ['Tou Mølle', () => at(-615, -128, -660, 10)], ['Småbåthavna', () => at(-655, -285, -790, -255)], ['Ferjekaia', () => at(-984, 95, -700, 20)], ['Sykkel av/på', () => setBike(!bike), 1], ['Fugleperspektiv', () => { setBike(false); fly = true; P.x = 50; P.y = -105; P.z = 75; P.yaw = 1.5; P.pitch = -.55; say('Fugleperspektiv', touch ? 'Styr med spaken. Velg et sted i menyen for å lande.' : 'Styr med WASD. Velg et sted i menyen for å lande.'); }], ['Dag', () => { V.setTime('dag'); setMatch(false); }, 1], ['Kveld', () => { V.setTime('kveld'); setMatch(false); }, 1], ['Kampkveld i flomlys', () => { V.setTime('natt'); setMatch(true); joy = .5; }, 1], ['Lyd av/på', () => { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; }, 1], ['Nullstill medaljer og tid', () => { save = { m: [], best: null }; store(); medals.forEach(m => m.visible = true); hud(); }, 1]];
   for (const [n, f, keep] of items) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { if (!keep) { fly = false; run = null; } f(); menu(false); b.blur(); }; $('list').append(b); } $('mb').onclick = e => { menu(); e.currentTarget.blur(); };
 
   /* kart */
-  const mm = $('map').getContext('2d'), drawMap = () => { const s = 264, z = 1.05, k = V.groundCanvas.width / 1000; mm.save(); mm.clearRect(0, 0, s, s); mm.fillStyle = '#2b515c'; mm.fillRect(0, 0, s, s); mm.translate(s / 2, s / 2); mm.rotate(P.yaw - Math.PI / 2); mm.scale(z, z); const w = 380, X = (P.x + 440 - w / 2) * k, Y = (500 - P.y - w / 2) * k; mm.drawImage(V.groundCanvas, X, Y, w * k, w * k, -w / 2, -w / 2, w, w); mm.fillStyle = '#4b4f52'; for (const o of V.solids) { mm.beginPath(); for (const q of o.p) mm.lineTo(q[0] - P.x, P.y - q[1]); mm.fill(); } for (const b of V.banes) { mm.save(); mm.translate(b.c[0] - P.x, P.y - b.c[1]); mm.rotate(-b.a); mm.fillStyle = '#3f8f45'; mm.strokeStyle = '#fff'; mm.fillRect(-b.L / 2, -b.W / 2, b.L, b.W); mm.strokeRect(-b.L / 2, -b.W / 2, b.L, b.W); mm.restore(); } mm.fillStyle = '#ffd23a'; medals.forEach((m, i) => { if (!m.visible) return; let dx = spots[i][0] - P.x, dy = P.y - spots[i][1]; const d = hyp(dx, dy), l = Math.min(1, 114 / d); mm.beginPath(); mm.arc(dx * l, dy * l, 6, 0, 7); mm.fill(); }); mm.restore(); mm.fillStyle = '#fff'; mm.beginPath(); mm.moveTo(132, 118); mm.lineTo(142, 144); mm.lineTo(132, 138); mm.lineTo(122, 144); mm.fill(); };
+  const mm = $('map').getContext('2d'), drawMap = () => { const s = 264, z = 1.05, k = 1; mm.save(); mm.clearRect(0, 0, s, s); mm.fillStyle = '#2b515c'; mm.fillRect(0, 0, s, s); mm.translate(s / 2, s / 2); mm.rotate(P.yaw - Math.PI / 2); mm.scale(z, z); const w = 380, X = (P.x - V.box[0] - w / 2) * k, Y = (V.box[3] - P.y - w / 2) * k; mm.drawImage(V.groundCanvas, X, Y, w * k, w * k, -w / 2, -w / 2, w, w); mm.fillStyle = '#4b4f52'; for (const o of V.solids) { if (Math.abs(o.p[0][0] - P.x) > 220 || Math.abs(o.p[0][1] - P.y) > 220) continue; mm.beginPath(); for (const q of o.p) mm.lineTo(q[0] - P.x, P.y - q[1]); mm.fill(); } for (const b of V.banes) { mm.save(); mm.translate(b.c[0] - P.x, P.y - b.c[1]); mm.rotate(-b.a); mm.fillStyle = '#3f8f45'; mm.strokeStyle = '#fff'; mm.fillRect(-b.L / 2, -b.W / 2, b.L, b.W); mm.strokeRect(-b.L / 2, -b.W / 2, b.L, b.W); mm.restore(); } mm.fillStyle = '#ffd23a'; medals.forEach((m, i) => { if (!m.visible) return; let dx = spots[i][0] - P.x, dy = P.y - spots[i][1]; const d = hyp(dx, dy), l = Math.min(1, 114 / d); mm.beginPath(); mm.arc(dx * l, dy * l, 6, 0, 7); mm.fill(); }); mm.restore(); mm.fillStyle = '#fff'; mm.beginPath(); mm.moveTo(132, 118); mm.lineTo(142, 144); mm.lineTo(132, 138); mm.lineTo(122, 144); mm.fill(); };
 
   function move(dt) {
     let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - js.y, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + js.x; P.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * 2 * dt; const l = hyp(f, s); if (l > 1) { f /= l; s /= l; }
-    const wet = !fly && V.water(P.x, P.y), sprinting = keys.ShiftLeft || keys.ShiftRight || js.y < -.9, sp = fly ? 45 : wet ? 2 : sprinting ? 8 : 4.6, c = Math.cos(P.yaw), n = Math.sin(P.yaw), k = Math.min(1, dt * 9); P.vx += ((c * f + n * s) * sp - P.vx) * k; P.vy += ((n * f - c * s) * sp - P.vy) * k;
-    if (fly) { P.x = clamp(P.x + P.vx * dt, -380, 480); P.y = clamp(P.y + P.vy * dt, -430, 430); P.z = 75; return; }
-    const tryTo = (x, y) => { x = clamp(x, -400, 520); y = clamp(y, -460, 460); if (inSolid(x + Math.sign(x - P.x) * .35, y + Math.sign(y - P.y) * .35, P.z + .5)) return; if (V.floor(x, y) - P.z > .62) return; P.x = x; P.y = y; }; tryTo(P.x + P.vx * dt, P.y); tryTo(P.x, P.y + P.vy * dt); segHit(P.x, P.y, .35, P.z + .3, (nx, ny, d) => { P.x += nx * d; P.y += ny * d; });
-    const fl = V.floor(P.x, P.y); if (keys.Space && P.ground) { P.vz = 4.6; P.ground = false; } if (P.ground) { if (P.z - fl > .7) P.ground = false; else P.z += (fl - P.z) * Math.min(1, dt * 14); } if (!P.ground) { P.vz -= 12 * dt; P.z += P.vz * dt; if (P.z <= fl) { P.z = fl; P.vz = 0; P.ground = true; } }
+    const wet = !fly && V.water(P.x, P.y), sprinting = keys.ShiftLeft || keys.ShiftRight || js.y < -.9, sp = fly ? 60 : wet ? 3 : bike ? (sprinting ? 17 : 11) : sprinting ? 8 : 4.6, c = Math.cos(P.yaw), n = Math.sin(P.yaw), k = Math.min(1, dt * (bike ? 3 : 9)); P.vx += ((c * f + n * s) * sp - P.vx) * k; P.vy += ((n * f - c * s) * sp - P.vy) * k;
+    if (fly) { P.x = clamp(P.x + P.vx * dt, V.box[0], V.box[1]); P.y = clamp(P.y + P.vy * dt, V.box[2], V.box[3]); P.z += (Math.max(45, V.floor(P.x, P.y) + 45) - P.z) * Math.min(1, dt); return; }
+    const tryTo = (x, y) => { x = clamp(x, V.box[0] + 12, V.box[1] - 12); y = clamp(y, V.box[2] + 12, V.box[3] - 12); if (inSolid(x + Math.sign(x - P.x) * .35, y + Math.sign(y - P.y) * .35, P.z + .5)) return; if (V.floor(x, y, P.z) - P.z > (wet ? 3.2 : .7)) return; P.x = x; P.y = y; }; tryTo(P.x + P.vx * dt, P.y); tryTo(P.x, P.y + P.vy * dt); segHit(P.x, P.y, .35, P.z + .3, (nx, ny, d) => { P.x += nx * d; P.y += ny * d; });
+    const fl = V.floor(P.x, P.y, P.z); if (keys.Space && P.ground) { P.vz = 4.6; P.ground = false; } if (P.ground) { if (P.z - fl > .7) P.ground = false; else P.z += (fl - P.z) * Math.min(1, dt * 14); } if (!P.ground) { P.vz -= 12 * dt; P.z += P.vz * dt; if (P.z <= fl) { P.z = fl; P.vz = 0; P.ground = true; } }
     const v = hyp(P.vx, P.vy), ob = P.bob; P.bob += v * dt * 1.35; if (P.ground && v > 1 && Math.floor(P.bob / Math.PI) !== Math.floor(ob / Math.PI)) burst(wet ? 1500 : 420, .07, wet ? .12 : .05);
-    medals.forEach((m, i) => { if (m.visible && hyp(spots[i][0] - P.x, spots[i][1] - P.y) < 1.6 && Math.abs(m.position.y - P.z - 1.2) < 2) { m.visible = false; save.m.push(i); store(); hud(); [660, 880, 1320].forEach((q, j) => tone(q, .3, .12, 'triangle', j * .09)); say(spots[i][2], spots[i][3] + (save.m.length === 8 ? ' Du har funnet alle åtte!' : ''), 6000); } }); sprint(dt);
+    medals.forEach((m, i) => { if (m.visible && hyp(spots[i][0] - P.x, spots[i][1] - P.y) < 1.6 && Math.abs(m.position.y - P.z - 1.2) < 2.5) { m.visible = false; save.m.push(i); store(); hud(); [660, 880, 1320].forEach((q, j) => tone(q, .3, .12, 'triangle', j * .09)); say(spots[i][2], spots[i][3] + (save.m.length === spots.length ? ' Du har funnet alle tolv!' : ''), 6000); } }); sprint(dt);
   }
 
   put(H, 38, 0, 52, 0); hud(); let last = performance.now(), T0 = 0, fr = 0;
@@ -137,7 +144,7 @@
     medals.forEach(m => m.children[0].rotation.y = T0 * 2); V.crowd.update(T0, joy); V.waterTex.offset.x = T0 * .012; V.sky.material.uniforms.t.value = T0;
     if (playing) { const v = hyp(P.vx, P.vy); cam.position.set(P.x, P.z + 1.72 + (fly || !P.ground ? 0 : Math.abs(Math.sin(P.bob)) * .045 * Math.min(1, v / 4)), -P.y); cam.rotation.set(P.pitch, P.yaw - Math.PI / 2, 0, 'YXZ'); }
     else { const a = 2.2 + T0 * .035; cam.position.set(85 + Math.cos(a) * 88, 24, -(28 + Math.sin(a) * 88)); cam.lookAt(80, 0, -24); }
-    V.sky.position.copy(cam.position); const fx = playing && !fly ? P.x : 80, fy = playing && !fly ? P.y : 25; V.sun.target.position.set(Math.round(fx / 4) * 4, 0, -Math.round(fy / 4) * 4); V.sun.position.copy(V.sunDir).multiplyScalar(220).add(V.sun.target.position);
+    V.sky.position.copy(cam.position); const fx = playing && !fly ? P.x : 80, fy = playing && !fly ? P.y : 25; V.sun.target.position.set(Math.round(fx / 4) * 4, playing && !fly ? Math.round(P.z) : 0, -Math.round(fy / 4) * 4); V.sun.position.copy(V.sunDir).multiplyScalar(220).add(V.sun.target.position);
     if (playing && fr++ % 4 === 0) drawMap(); R.render(scene, cam); if (!window.__stop) requestAnimationFrame(frame);
   }
   const start = () => { playing = true; $('start').style.display = 'none'; document.body.classList.add('on'); audio(); lock(); say('Slå keeperen', touch ? 'Hold Skyt inne for hardere skudd. Dra til høyre for å se deg rundt.' : 'Hold museknappen inne for hardere skudd, og slipp. Sikt med musa.', 5000); };

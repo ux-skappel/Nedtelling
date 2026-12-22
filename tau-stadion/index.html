@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="no"><head><meta charset="utf-8">
 <title>Tau Stadion i 3D</title>
-<meta name="claude:search" content="Et 3D-spill i førsteperson der du går rundt på Tau Stadion, hjemmebanen til Midtbygdens IL i Ryfylke. Du kan skyte på mål mot en keeper, løpe 100 meter på tid, finne åtte medaljer og bytte mellom dag, kveld og kamp i flomlys. Bygget på ekte kart og terreng. Virker på mobil og PC.">
+<meta name="claude:search" content="Et 3D-spill i førsteperson der du går rundt på Tau Stadion, hjemmebanen til Midtbygdens IL i Ryfylke. Du kan skyte på mål mot en keeper, løpe 100 meter på tid, sykle til sentrum og ferjekaia, finne tolv medaljer og bytte mellom dag, kveld og kamp i flomlys. Bygget på ekte kart og terreng. Virker på mobil og PC.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -26,7 +26,7 @@ button:hover{background:#1c4a26}button:focus-visible{outline:3px solid #ffd94a;o
 #msg div{display:inline-block;background:var(--panel);border-radius:8px;padding:12px 18px}
 #dot{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;pointer-events:none}
 #pow{left:50%;top:calc(50% + 26px);width:120px;margin-left:-60px;height:8px;border-radius:4px;background:#0008;opacity:0;overflow:hidden;pointer-events:none}#pow i{display:block;height:100%;width:0;background:#ffd94a}
-#hint{left:50%;bottom:16px;transform:translateX(-50%);font-size:14px;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+#hint{left:calc(50% + 70px);bottom:16px;transform:translateX(-50%);font-size:13px;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
 #stick,#tb{display:none!important}
 .touch.on #stick{display:block!important}.touch.on #tb{display:grid!important}.touch #hint{display:none!important}
 .touch #map{left:auto;right:12px;top:66px;bottom:auto;width:92px;height:92px}
@@ -36,18 +36,18 @@ button:hover{background:#1c4a26}button:focus-visible{outline:3px solid #ffd94a;o
 #tb button{border-radius:50%;width:66px;height:66px;padding:0;font-size:15px}#tb #bk{width:92px;height:92px;background:var(--g);color:#06180a;font-size:18px}
 </style></head><body>
 <canvas id="c" aria-label="3D-visning av Tau Stadion"></canvas>
-<div id="score" class="hud"><div id="s1">Mål 0 · Redninger 0</div><div id="s2">Medaljer 0 av 8</div><div id="s3"></div></div>
+<div id="score" class="hud"><div id="s1">Mål 0 · Redninger 0</div><div id="s2">Medaljer 0 av 12</div><div id="s3"></div></div>
 <div id="menu" class="hud"><button id="mb" aria-expanded="false">Meny</button><div id="list"></div></div>
 <canvas id="map" class="hud" width="264" height="264" aria-hidden="true"></canvas>
 <div id="msg" class="hud" role="status"><div></div></div>
 <div id="dot" class="hud"></div><div id="pow" class="hud"><i></i></div>
-<div id="hint" class="hud">WASD gå · Shift løp · Mellomrom hopp · Hold museknappen for å skyte · R ny ball · M meny</div>
+<div id="hint" class="hud">WASD gå · Shift løp · Mellomrom hopp · Hold museknappen for å skyte · R ny ball · F sykkel · M meny</div>
 <div id="stick" class="hud"><i></i></div>
 <div id="tb" class="hud"><button id="bb">Ny ball</button><button id="bj">Hopp</button><span></span><button id="bk">Skyt</button></div>
 <div id="start"><h1>Tau Stadion</h1>
-<p>Gå rundt på hjemmebanen til Midtbygdens IL. Slå keeperen, løp 100 meter på tid og finn de åtte medaljene.</p>
+<p>Gå eller sykle fra hjemmebanen til Midtbygdens IL, gjennom sentrum og ned til ferjekaia. Slå keeperen, løp 100 meter på tid og finn de tolv medaljene.</p>
 <button id="go" disabled>Laster kart …</button>
-<small>Banene, bygningene, veiene og elva er plassert etter ekte kart. Fasader, tribunedetaljer, lysmaster og farger er tolket. Uoffisielt spill, ikke laget av klubben. Kart © OpenStreetMap-bidragsyterne (ODbL). Terreng: Terrain Tiles (Mapzen/Tilezen).</small></div>
+<small>Veier, bygninger, terreng, trær og høyder følger ekte kart og laserskanning. Fasader, farger, skilt, biler og båter er tolket. Uoffisielt spill, ikke laget av klubben. Kart © OpenStreetMap-bidragsyterne (ODbL). Høydedata © Kartverket (CC BY 4.0). Fjellene rundt: Terrain Tiles (Mapzen/Tilezen).</small></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js"></script>
 <script src="verden.js"></script>
 <script src="spill.js"></script>
